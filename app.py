@@ -232,13 +232,13 @@ with st.sidebar:
 
     provider_key = "gemini"
     default_env_key = ""
-    model_options = ["gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.0-flash"]
+    model_options = ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"]
     key_helper = "Get a free key at [Google AI Studio](https://aistudio.google.com/app/apikey)"
 
     if "Gemini" in provider_choice:
         provider_key = "gemini"
         default_env_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or ""
-        model_options = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-1.5-pro"]
+        model_options = ["gemini-3.6-flash", "gemini-3.7-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"]
         key_helper = "Get your **100% Free** key at: [Google AI Studio](https://aistudio.google.com/app/apikey)"
     elif "Groq" in provider_choice:
         provider_key = "groq"

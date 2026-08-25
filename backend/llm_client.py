@@ -48,10 +48,10 @@ class LLMClient:
         model: Optional[str] = None
     ):
         self.provider = provider.lower()
-        self.api_key = api_key
-
-        # Resolve API Key from provider-specific env vars if not passed
-        if not self.api_key:
+        if api_key is not None:
+            self.api_key = api_key.strip()
+        else:
+            # Resolve API Key from provider-specific env vars
             if self.provider == "gemini":
                 self.api_key = (
                     os.getenv("GEMINI_API_KEY") or
@@ -75,13 +75,13 @@ class LLMClient:
             self.model = model
         else:
             if self.provider == "gemini":
-                self.model = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
+                self.model = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
             elif self.provider == "groq":
                 self.model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
             elif self.provider == "anthropic":
                 self.model = os.getenv("CLAUDE_MODEL", "claude-3-5-sonnet-20241022")
             else:
-                self.model = "gemini-1.5-flash"
+                self.model = "gemini-3.6-flash"
 
         self._anthropic_client = None
         self._groq_client = None
