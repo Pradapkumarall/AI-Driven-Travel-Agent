@@ -28,6 +28,7 @@ from backend.models import (
 )
 from backend.llm_client import LLMClient, LLMClientError, AuthenticationError
 from backend.itinerary_service import ItineraryService
+from backend.multi_agent_service import MultiAgentTravelService
 
 # Initialize environment
 load_dotenv()
@@ -275,6 +276,13 @@ with st.sidebar:
 
     model_choice = st.selectbox("Model", options=model_options, index=0)
 
+    arch_mode = st.radio(
+        "Agent Architecture",
+        options=["🤖 3-Agent Sequential Team", "⚡ Single Fast LLM"],
+        index=0,
+        help="3-Agent mode uses specialized Itinerary Builder, Budget Tracker, and Local Guide agents."
+    )
+
     st.markdown("---")
     st.markdown("### ⚙️ Trip Preferences")
 
@@ -471,14 +479,32 @@ with col_chat:
                         })
                         st.rerun()
 
-                    # Generate full itinerary
                     style_key = travel_style.split(" ")[0].lower()
-                    itinerary = itinerary_service.generate_itinerary(
-                        user_query=active_prompt,
-                        travel_style=style_key,
-                        budget=budget_input if budget_input > 0 else None,
-                        currency=currency_code
-                    )
+                    
+                    if "3-Agent" in arch_mode:
+                        multi_agent = MultiAgentTravelService(llm_client=llm_client)
+                        with st.status("🤖 Multi-Agent Team Orchestrating Trip...", expanded=True) as agent_status:
+                            def on_step(agent_name, message):
+                                st.write(f"**[{agent_name}]**: {message}")
+
+                            itinerary = multi_agent.run_sequential_pipeline(
+                                destination=active_prompt,
+                                duration_days=5,
+                                travel_style=style_key,
+                                budget=budget_input if budget_input > 0 else None,
+                                currency=currency_code,
+                                step_callback=on_step
+                            )
+                            agent_status.update(label="✅ All 3 Agents Finished Successfully!", state="complete", expanded=False)
+                        
+                        itinerary_service.save_to_history(itinerary)
+                    else:
+                        itinerary = itinerary_service.generate_itinerary(
+                            user_query=active_prompt,
+                            travel_style=style_key,
+                            budget=budget_input if budget_input > 0 else None,
+                            currency=currency_code
+                        )
 
                     st.session_state.current_itinerary = itinerary
                     st.session_state.messages.append({
