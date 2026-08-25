@@ -1,6 +1,7 @@
 """
 AI-Driven Travel Agent Service - Streamlit Web Application.
 Conversational AI trip planner with dynamic itinerary generation, budget analytics, and editing.
+Supports Google Gemini (Free), Groq (Free), Anthropic Claude, and Offline Demo Mode.
 """
 
 from __future__ import annotations
@@ -213,36 +214,69 @@ if "pending_clarification" not in st.session_state:
     st.session_state.pending_clarification: Optional[ClarificationCheck] = None
 
 
-# Sidebar: Settings, API Keys, Style & History
+# Sidebar: AI Provider Settings, Styles, & History
 with st.sidebar:
-    st.markdown("### ⚙️ Trip Preferences")
+    st.markdown("### 🤖 AI Model Provider")
 
-    # API Key Handling
-    env_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
-    user_api_key = st.text_input(
-        "Anthropic API Key",
-        value=env_key,
-        type="password",
-        help="Reads from .env by default. Enter your Claude API key to use live generation."
-    )
-
-    # API Key status badge
-    if user_api_key and len(user_api_key) > 5:
-        st.success("🟢 Claude API Configured", icon="✅")
-    else:
-        st.info("🟡 Demo / Mock Mode active (No API Key)", icon="ℹ️")
-
-    # Model & Creativity
-    model_choice = st.selectbox(
-        "Claude Model",
+    provider_choice = st.selectbox(
+        "Select AI Provider",
         options=[
-            "claude-3-5-sonnet-20241022",
-            "claude-3-haiku-20240307",
-            "claude-3-opus-20240229"
+            "Google Gemini (Free)",
+            "Groq (Free)",
+            "Anthropic Claude (Paid)",
+            "Offline Demo Mode (100% Free, No Key)"
         ],
         index=0,
-        help="Sonnet provides the highest quality detailed itineraries."
+        help="Google Gemini & Groq provide 100% free API access with high performance."
     )
+
+    provider_key = "gemini"
+    default_env_key = ""
+    model_options = ["gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.0-flash"]
+    key_helper = "Get a free key at [Google AI Studio](https://aistudio.google.com/app/apikey)"
+
+    if "Gemini" in provider_choice:
+        provider_key = "gemini"
+        default_env_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or ""
+        model_options = ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-1.5-pro"]
+        key_helper = "Get your **100% Free** key at: [Google AI Studio](https://aistudio.google.com/app/apikey)"
+    elif "Groq" in provider_choice:
+        provider_key = "groq"
+        default_env_key = os.getenv("GROQ_API_KEY", "")
+        model_options = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "mixtral-8x7b-32768"]
+        key_helper = "Get your **100% Free** key at: [Groq Console](https://console.groq.com/keys)"
+    elif "Claude" in provider_choice:
+        provider_key = "anthropic"
+        default_env_key = os.getenv("ANTHROPIC_API_KEY", "")
+        model_options = ["claude-3-5-sonnet-20241022", "claude-3-haiku-20240307", "claude-3-opus-20240229"]
+        key_helper = "Get API key at [Anthropic Console](https://console.anthropic.com/)"
+    else:
+        provider_key = "demo"
+        default_env_key = ""
+        model_options = ["Built-in Offline Engine"]
+        key_helper = "Runs offline with zero external API calls."
+
+    if provider_key != "demo":
+        user_api_key = st.text_input(
+            f"{provider_choice.split(' ')[0]} API Key",
+            value=default_env_key,
+            type="password",
+            help="Reads from .env file by default or enter here."
+        )
+        st.caption(key_helper)
+        
+        if user_api_key and len(user_api_key) > 5:
+            st.success(f"🟢 {provider_choice.split(' ')[0]} Connected", icon="✅")
+        else:
+            st.info("ℹ️ Enter key or use Demo Mode", icon="🔑")
+    else:
+        user_api_key = ""
+        st.success("🟢 Demo Mode Ready (100% Free)", icon="✨")
+
+    model_choice = st.selectbox("Model", options=model_options, index=0)
+
+    st.markdown("---")
+    st.markdown("### ⚙️ Trip Preferences")
 
     travel_style = st.selectbox(
         "Travel Style",
@@ -291,7 +325,8 @@ with st.sidebar:
     st.markdown("### 📜 Past Itineraries")
     
     # Initialize service
-    llm_client = LLMClient(api_key=user_api_key, model=model_choice)
+    actual_api_key = user_api_key if provider_key != "demo" else ""
+    llm_client = LLMClient(provider=provider_key, api_key=actual_api_key, model=model_choice)
     itinerary_service = ItineraryService(llm_client=llm_client)
 
     history = itinerary_service.get_trip_history(limit=5)
@@ -330,7 +365,7 @@ with st.sidebar:
 # Top Brand Header
 st.markdown("""
 <div class="main-header">
-    <div class="brand-badge">Powered by Anthropic Claude & Pydantic</div>
+    <div class="brand-badge">Free Multi-Provider AI (Gemini • Groq • Claude)</div>
     <h1 style="margin: 0; font-size: 2.2rem; font-weight: 700;">✈️ AI-Driven Travel Agent</h1>
     <p style="margin: 6px 0 0 0; color: #9CA3AF; font-size: 1.05rem;">
         Conversational trip planning with intelligent day-by-day scheduling and dynamic budget analytics.
@@ -339,7 +374,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-# Layout: Chat & Controls (Left 45%) and Rendered Itinerary + Budget (Right 55%)
+# Layout: Chat & Controls (Left 42%) and Rendered Itinerary + Budget (Right 58%)
 col_chat, col_display = st.columns([0.42, 0.58], gap="large")
 
 
